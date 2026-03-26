@@ -51,11 +51,19 @@ pub struct Ext4Filesystem<Hal: SystemHal, Dev: BlockDevice> {
 
 impl<Hal: SystemHal, Dev: BlockDevice> Ext4Filesystem<Hal, Dev> {
     pub fn new(dev: Dev, config: FsConfig) -> Ext4Result<Self> {
+        Self::new_with_options(dev, config, false)
+    }
+
+    pub fn new_read_only(dev: Dev, config: FsConfig) -> Ext4Result<Self> {
+        Self::new_with_options(dev, config, true)
+    }
+
+    pub fn new_with_options(dev: Dev, config: FsConfig, read_only: bool) -> Ext4Result<Self> {
         let mut bdev = Ext4BlockDevice::new(dev)?;
         let mut fs = Box::new(unsafe { mem::zeroed() });
         unsafe {
             let bd = bdev.inner.as_mut();
-            ext4_fs_init(&mut *fs, bd, false).context("ext4_fs_init")?;
+            ext4_fs_init(&mut *fs, bd, read_only).context("ext4_fs_init")?;
 
             let bs = get_block_size(&fs.sb);
             ext4_block_set_lb_size(bd, bs);
@@ -76,6 +84,10 @@ impl<Hal: SystemHal, Dev: BlockDevice> Ext4Filesystem<Hal, Dev> {
             ext4_block_bind_bcache(bd, bd.bc).context("ext4_block_bind_bcache")?;
             Ok(result)
         }
+    }
+
+    pub fn is_read_only(&self) -> bool {
+        self.inner.read_only
     }
 
     fn inode_ref(&mut self, ino: u32) -> Ext4Result<InodeRef<Hal>> {
